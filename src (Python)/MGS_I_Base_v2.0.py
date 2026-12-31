@@ -1,7 +1,4 @@
 import random
-import math
-import numpy as np
-import matplotlib.pyplot as plt
 
 
 # -----------
@@ -21,6 +18,11 @@ SYNERGY = 2.4
 
 # Set simulation length.
 TICK_MAX = 200
+
+# Model choices where this code and the 2023 JASSS article differ.
+# False keeps this code's behavior; True follows the article.
+TORUS = False            # True: neighborhoods wrap around the edges
+INCLUSIVE_PRESSURE = False  # True: unsatisfied when score <= PRESSURE
 
 
 # --------------------
@@ -103,25 +105,66 @@ def setup(agents, world, population):
         spot = (random.randrange(ROWS), random.randrange(COLS))
         while world[spot]:
             spot = (random.randrange(ROWS), random.randrange(COLS))
-        world[spot] = agent_id
-        agents.append(Agent(agent_id, spot, 0))
+        world[spot] = Agent(agent_id, spot, 0)
+        agents.append(world[spot])
     
     initialprosocial = int(population * INITIAL_PROSOCIAL_FRACTION)
     for agent in agents[:initialprosocial]:
         agent.policy = 1
 
 
-def update_groups(agents, field):
-    """Updates each agent's group list."""
-    population = len(agents)
+def neighbor_spots():
+    """Returns a dict from each spot to a list of its Moore neighbors."""
+    neighbors = {}
+    for x in range(ROWS):
+        for y in range(COLS):
+            spots = set()
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    nx, ny = x + dx, y + dy
+                    if TORUS:
+                        nx, ny = nx % ROWS, ny % COLS
+                    if 0 <= nx < ROWS and 0 <= ny < COLS:
+                        spots.add((nx, ny))
+            spots.discard((x, y))
+            neighbors[(x, y)] = list(spots)
+    return neighbors
+
+
+def update_groups(agents, world, neighbors):
+    """Updates each agent's group list by looking up its neighboring spots."""
     for agent in agents:
         agent.group = [agent]
-    for pagent in agents:
-        for nagent in agents[pagent.id:population]:
-            if math.dist(pagent.loc, nagent.loc) < 1.5:
-                pagent.group.append(nagent)
-                nagent.group.append(pagent)
-    
+        for spot in neighbors[agent.loc]:
+            other = world[spot]
+            if other is not None:
+                agent.group.append(other)
+
+
+def is_unsatisfied(agent):
+    """Returns True if the agent cannot withstand the pressure."""
+    if INCLUSIVE_PRESSURE:
+        return agent.score <= PRESSURE
+    return agent.score < PRESSURE
+
+
+def relocate(agents_moving, world):
+    """Moves each agent to a random spot that is open or being vacated."""
+    # Vacate every moving agent's spot first, so that no later step can erase
+    # an agent that has already arrived.
+    available_spots = list(empty_spots(world))
+    for agent in agents_moving:
+        available_spots.append(agent.loc)
+        world[agent.loc] = None
+
+    for agent in agents_moving:
+        # The agent stays put if its own spot is the only one left.
+        index = random.randrange(len(available_spots))
+        while available_spots[index] == agent.loc and len(available_spots) > 1:
+            index = random.randrange(len(available_spots))
+        agent.loc = available_spots.pop(index)
+        world[agent.loc] = agent
+
 
 def count_agents(value, agentset):
     """Counts agents in agentset with with value as their policy."""
@@ -134,26 +177,30 @@ def count_agents(value, agentset):
 
 def empty_spots(world):
     """Generator of empty spots in world."""
-    for x in range(ROWS):
-        for y in range (COLS):
-            if world[x][y] == 0:
-                yield((x, y))
-                
+    for spot, occupant in world.items():
+        if occupant is None:
+            yield spot
+
 
 # ----------
 # SIMULATION
 # ----------                        
 
-def simulate():
-    random.seed()
+def simulate(seed=None):
+    """Runs one simulation. Pass a seed to make the run repeatable."""
+    random.seed(seed)
 
     # Prepare empty lists.
     time, prosocial_fraction = [], []
-    world = np.zeros((ROWS, COLS)) 
+    world = {(x, y): None for x in range(ROWS) for y in range(COLS)}
+    neighbors = neighbor_spots()
     agents = []
 
     # Calculate population size is the product of size of the social space and density.
     population = int(DENSITY * COLS * ROWS)
+    if not 1 <= population <= ROWS * COLS:
+        raise ValueError(f'DENSITY of {DENSITY} gives a population of {population} '
+                         f'on {ROWS * COLS} spots')
 
     # Setup the world.
     setup(agents, world, population)
@@ -167,7 +214,7 @@ def simulate():
         tick += 1
         
         # Update group membership for all agents.
-        update_groups(agents, world)
+        update_groups(agents, world, neighbors)
         
         # Calculate agent satisfaction for all agents.
         for agent in agents:
@@ -178,7 +225,7 @@ def simulate():
         agents_switching = []
         unsatisfied = 0
         for agent in agents:
-            if agent.score < PRESSURE:
+            if is_unsatisfied(agent):
                 unsatisfied += 1
                 if agent.wants_to_change_group():
                     agents_moving.append(agent)
@@ -190,25 +237,8 @@ def simulate():
             break
             
         # Relocate all agents that are moving.
-    
-        # Start by creating a list of open spots, then append spots of all agents who will move.
-        available_spots = list(empty_spots(world))
-        for agent in agents_moving:
-            available_spots.append(agent.loc)
-            
-        # Find each agent a new spot then move the agent    
-        for agent in agents_moving:
-            old_spot = agent.loc
-            new_spot = random.choice(available_spots)
-            while old_spot == new_spot:
-                new_spot = random.choice(available_spots)
-                
-            # Move the agent and reduce the set of available spots           
-            world[old_spot] = 0
-            world[new_spot] = agent.id
-            agent.loc = new_spot     
-            available_spots.remove(new_spot)
-    
+        relocate(agents_moving, world)
+
         # Update policies for all agents that are changing.
         for agent in agents_switching:
             agent.change_policy()
@@ -219,11 +249,13 @@ def simulate():
         prosocial_fraction.append(count_agents(1, agents) / population)
     
         # End the simulation if out of time. 
-        if tick > TICK_MAX:
+        if tick >= TICK_MAX:
             break
     return (time, prosocial_fraction)
 
 if __name__ == "__main__":
+    import matplotlib.pyplot as plt
+
     (time, prosocial_fraction) = simulate()
     
     # PLOTTING
@@ -231,5 +263,5 @@ if __name__ == "__main__":
     plt.ylim(ymin=0., ymax=1.)
     plt.title('Contributors')
     plt.xlabel('ticks')
-    plt.ylabel('% of population')
+    plt.ylabel('fraction of population')
     plt.show()
