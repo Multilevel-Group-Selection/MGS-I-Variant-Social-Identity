@@ -1,4 +1,4 @@
-"""MGS I Variant: Social Identity v1.1 (Sotnik et al. 2023, JASSS 26(3) 10).
+"""MGS I Variant: Social Identity, version 1.1 (Sotnik et al. 2023, JASSS 26(3) 10).
 
 Two models: simulate_social_identity_model, and simulate_base_model, which is the "new base
 model" that the article compares it against. Both are faster, corrected versions of the
