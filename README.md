@@ -1,15 +1,15 @@
 # MGS-I-Variant-Social-Identity
 
-The social identity variant of Multilevel Group Selection I (MGS I), from Sotnik, Choporov & Shannon (2023), [The Role of Social Identity in a Population's Adoption of Prosocial Common-Pool Behavior](https://doi.org/10.18564/jasss.5132), JASSS 26(3) 10. Agents respond to pressure according to the social identity they have in each of their groups, with either low or high commitment to those groups.
+The social identity variant of Multilevel Group Selection I (MGS I), from Sotnik, Choporov & Shannon (2023), [The Role of Social Identity in a Population's Adoption of Prosocial Common-Pool Behavior](https://doi.org/10.18564/jasss.5132), JASSS 26(3) 10. Agents respond to pressure according to the social identity they have in each of their groups, with either low or high commitment to those groups. This repository holds v1.1 of the model, and the article used v1.0.
 
 ## Which model is where
 
 | Model | Location |
 | --- | --- |
-| Social identity model | `simulate_social_identity_model` in `src (Python)/MGS_I_Variant_Social_Identity.py` |
+| Social identity model, v1.1 | `simulate_social_identity_model` in `src (Python)/MGS_I_Variant_Social_Identity.py` |
 | New base model, which the article compares it against | `simulate_base_model` in the same file |
-| MGS I base model (NetLogo and Python) | [MGS-I-Base](https://github.com/Multilevel-Group-Selection/MGS-I-Base) |
-| Code and results as published in the article | [MGS-I-Project-Social-Identity-Analysis-2022](https://github.com/Multilevel-Group-Selection/MGS-I-Project-Social-Identity-Analysis-2022) |
+| MGS I base model, v2.0 (NetLogo and Python) | [MGS-I-Base](https://github.com/Multilevel-Group-Selection/MGS-I-Base) |
+| Code and results as published in the article (social identity model, v1.0) | [MGS-I-Project-Social-Identity-Analysis-2022](https://github.com/Multilevel-Group-Selection/MGS-I-Project-Social-Identity-Analysis-2022) |
 
 ## Running the model
 
@@ -33,7 +33,7 @@ percent, s1, s2, s3, s4 = simulate_social_identity_model(
 
 ## Differences from the published code
 
-By default, the social identity model corrects three rules:
+By default, v1.1 of the social identity model corrects three rules:
 
 - A lone contributor withstands pressure with its own effort only, without the synergy benefit.
 - An agent that keeps its behavior in its own group counts that group when choosing its most frequent behavior.
